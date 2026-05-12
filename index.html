@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>StockApp — Inventario</title>
+<link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StockApp">
+<meta name="theme-color" content="#0D0D0F">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{
+    --bg:#0D0D0F;--surface:#16161A;--card:#1E1E24;--card2:#26262E;
+    --accent:#C8F544;--accent2:#F5A623;--accent3:#5CE8D4;
+    --text:#F0F0F0;--muted:#7A7A8C;--border:#2A2A36;
+    --danger:#FF5C5C;--success:#5CE8A0;--warn:#F5A623;
+    --r:12px;--rs:8px;
+  }
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-size:15px;min-height:100vh;overflow-x:hidden;max-width:440px;margin:0 auto}
+  h1,h2,h3{font-family:'Syne',sans-serif}
+
+  /* NAV */
+  .nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:440px;background:var(--surface);border-top:1px solid var(--border);display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+  .nav-btn{flex:1;padding:12px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;border:none;background:none;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:10px;font-weight:500;letter-spacing:.3px;transition:color .2s}
+  .nav-btn.active{color:var(--accent)}
+  .nav-icon{font-size:22px;line-height:1}
+
+  /* HEADER */
+  .header{padding:52px 20px 16px;position:sticky;top:0;background:var(--bg);z-index:50;border-bottom:1px solid var(--border)}
+  .header-title{font-size:22px;font-weight:800;letter-spacing:-.5px}
+  .header-sub{font-size:12px;color:var(--muted);margin-top:2px}
+
+  /* PAGES */
+  .page{display:none;padding:0 0 90px}
+  .page.active{display:block}
+
+  /* STATS ROW */
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 20px}
+  .stat-card{background:var(--card);border-radius:var(--r);padding:14px 16px;border:1px solid var(--border)}
+  .stat-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:4px}
+  .stat-val{font-family:'Syne',sans-serif;font-size:22px;font-weight:700}
+  .stat-val.accent{color:var(--accent)}
+  .stat-val.warn{color:var(--warn)}
+
+  /* PRODUCT LIST */
+  .section-label{padding:16px 20px 8px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;font-weight:500}
+  .product-item{margin:0 20px 10px;background:var(--card);border-radius:var(--r);border:1px solid var(--border);padding:14px 16px;display:flex;align-items:center;gap:12px}
+  .product-icon{width:42px;height:42px;border-radius:var(--rs);background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+  .product-info{flex:1;min-width:0}
+  .product-name{font-weight:500;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .product-meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .product-price{font-family:'DM Mono',monospace;font-size:14px;font-weight:500;color:var(--accent);white-space:nowrap}
+  .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500;margin-left:6px}
+  .badge.low{background:#3a1a1a;color:var(--danger)}
+  .badge.ok{background:#1a3a2a;color:var(--success)}
+
+  /* BUTTONS */
+  .fab{position:fixed;bottom:80px;right:calc(50% - 210px);width:52px;height:52px;border-radius:50%;background:var(--accent);color:#0D0D0F;border:none;font-size:26px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 20px rgba(200,245,68,.35);font-weight:700;z-index:90;transition:transform .15s}
+  .fab:active{transform:scale(.93)}
+  .btn{padding:12px 20px;border-radius:var(--rs);border:none;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;transition:opacity .15s}
+  .btn:active{opacity:.8}
+  .btn-primary{background:var(--accent);color:#0D0D0F;width:100%}
+  .btn-danger{background:#3a1a1a;color:var(--danger);border:1px solid #5a2a2a}
+  .btn-ghost{background:var(--card2);color:var(--text);border:1px solid var(--border)}
+  .btn-accent2{background:var(--accent2);color:#0D0D0F}
+  .btn-row{display:flex;gap:10px;padding:0 20px;margin-top:10px}
+
+  /* MODAL */
+  .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;align-items:flex-end;justify-content:center}
+  .overlay.open{display:flex}
+  .modal{background:var(--surface);border-radius:20px 20px 0 0;width:100%;max-width:440px;padding:24px 20px 40px;border-top:1px solid var(--border);max-height:90vh;overflow-y:auto}
+  .modal-title{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;margin-bottom:20px}
+  .form-group{margin-bottom:16px}
+  .form-label{font-size:12px;color:var(--muted);margin-bottom:6px;display:block;text-transform:uppercase;letter-spacing:.5px}
+  .form-input{width:100%;background:var(--card);border:1px solid var(--border);border-radius:var(--rs);color:var(--text);padding:12px 14px;font-size:15px;font-family:'DM Sans',sans-serif;outline:none;transition:border-color .2s}
+  .form-input:focus{border-color:var(--accent)}
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .emoji-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .emoji-opt{width:40px;height:40px;border-radius:var(--rs);background:var(--card2);border:2px solid transparent;cursor:pointer;font-size:20px;display:flex;align-items:center;justify-content:center;transition:border-color .15s}
+  .emoji-opt.selected{border-color:var(--accent)}
+  .close-btn{position:absolute;top:16px;right:20px;background:none;border:none;color:var(--muted);font-size:24px;cursor:pointer}
+
+  /* INVOICE PAGE */
+  .cart-item{margin:0 20px 8px;background:var(--card);border-radius:var(--rs);border:1px solid var(--border);padding:12px 14px;display:flex;align-items:center;gap:10px}
+  .cart-qty{display:flex;align-items:center;gap:8px}
+  .qty-btn{width:28px;height:28px;border-radius:6px;background:var(--card2);border:1px solid var(--border);color:var(--text);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .cart-total{margin:16px 20px;background:var(--card);border-radius:var(--r);border:1px solid var(--accent);padding:16px}
+  .total-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0}
+  .total-row.big{padding-top:10px;border-top:1px solid var(--border);margin-top:6px}
+  .total-row.big span:last-child{font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:var(--accent)}
+  .search-bar{margin:12px 20px;background:var(--card);border:1px solid var(--border);border-radius:var(--rs);display:flex;align-items:center;gap:10px;padding:10px 14px}
+  .search-bar input{background:none;border:none;color:var(--text);font-size:14px;flex:1;outline:none;font-family:'DM Sans',sans-serif}
+  .search-bar input::placeholder{color:var(--muted)}
+
+  /* HISTORY */
+  .inv-item{margin:0 20px 10px;background:var(--card);border-radius:var(--r);border:1px solid var(--border);padding:14px 16px}
+  .inv-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+  .inv-num{font-family:'DM Mono',monospace;font-size:12px;color:var(--muted)}
+  .inv-total{font-family:'DM Mono',monospace;font-size:16px;font-weight:500;color:var(--accent)}
+  .inv-date{font-size:12px;color:var(--muted)}
+  .inv-items-list{font-size:12px;color:var(--muted);margin-top:4px}
+  .download-btn{background:var(--card2);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif}
+
+  /* EMPTY */
+  .empty{text-align:center;padding:48px 20px;color:var(--muted)}
+  .empty-icon{font-size:48px;margin-bottom:12px}
+  .empty-text{font-size:14px}
+
+  /* TOAST */
+  .toast{position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-80px);background:var(--accent);color:#0D0D0F;padding:10px 20px;border-radius:30px;font-size:13px;font-weight:500;z-index:999;transition:transform .3s;white-space:nowrap}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+
+  /* SELECT */
+  .prod-select{width:100%;background:var(--card);border:1px solid var(--border);border-radius:var(--rs);color:var(--text);padding:12px 14px;font-size:14px;outline:none;cursor:pointer}
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar{width:3px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+  .tag{display:inline-block;background:var(--card2);border-radius:4px;padding:2px 7px;font-size:11px;color:var(--muted);font-family:'DM Mono',monospace}
+</style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- HEADER (dynamic) -->
+<div class="header">
+  <div class="header-title" id="pageTitle">📦 Inventario</div>
+  <div class="header-sub" id="pageSub">Control de productos y stock</div>
+</div>
+
+<!-- PAGE: INVENTARIO -->
+<div class="page active" id="pg-inventory">
+  <div class="stats" id="statsRow"></div>
+  <div class="section-label">Productos</div>
+  <div id="productList"></div>
+  <button class="fab" onclick="openAddModal()" title="Agregar producto">+</button>
+</div>
+
+<!-- PAGE: FACTURA -->
+<div class="page" id="pg-invoice">
+  <div style="padding:16px 20px 0">
+    <div style="font-size:13px;color:var(--muted);margin-bottom:10px">Selecciona productos para la factura:</div>
+    <div class="search-bar">
+      <span style="font-size:16px">🔍</span>
+      <input type="text" id="invoiceSearch" placeholder="Buscar producto..." oninput="renderInvoiceProducts()">
+    </div>
+  </div>
+  <div class="section-label">Agregar al carrito</div>
+  <div id="invoiceProductList"></div>
+  <div class="section-label" id="cartLabel" style="display:none">Carrito</div>
+  <div id="cartList"></div>
+  <div id="cartTotal" style="display:none">
+    <div class="cart-total">
+      <div class="total-row"><span style="color:var(--muted);font-size:13px">Subtotal</span><span id="subtotalVal" style="font-family:'DM Mono',monospace"></span></div>
+      <div class="total-row big"><span style="font-size:14px;font-weight:500">TOTAL</span><span id="totalVal"></span></div>
+    </div>
+    <div style="padding:0 20px 20px">
+      <div class="form-group" style="margin-bottom:12px">
+        <label class="form-label">Cliente (opcional)</label>
+        <input class="form-input" id="clientName" placeholder="Nombre del cliente">
+      </div>
+      <div class="form-group" style="margin-bottom:12px">
+        <label class="form-label">Notas</label>
+        <input class="form-input" id="invoiceNotes" placeholder="Notas adicionales">
+      </div>
+      <button class="btn btn-primary" onclick="generateInvoice()">✅ Generar Factura</button>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE: HISTORIAL -->
+<div class="page" id="pg-history">
+  <div id="historyList" style="padding-top:8px"></div>
+</div>
+
+<!-- PAGE: AJUSTES -->
+<div class="page" id="pg-settings">
+  <div style="padding:20px">
+    <div class="stat-card" style="margin-bottom:16px">
+      <div class="stat-label">Empresa</div>
+      <input class="form-input" id="bizName" placeholder="Nombre de tu negocio" style="margin-top:8px">
+      <input class="form-input" id="bizNit" placeholder="NIT / RUT (opcional)" style="margin-top:8px">
+      <input class="form-input" id="bizAddress" placeholder="Dirección" style="margin-top:8px">
+      <button class="btn btn-primary" onclick="saveBizInfo()" style="margin-top:12px">Guardar</button>
+    </div>
+    <div class="stat-card" style="margin-bottom:16px">
+      <div class="stat-label">Datos</div>
+      <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px">
+        <button class="btn btn-ghost" onclick="exportData()">📤 Exportar datos (JSON)</button>
+        <label class="btn btn-ghost" style="text-align:center;cursor:pointer">
+          📥 Importar datos (JSON)
+          <input type="file" accept=".json" style="display:none" onchange="importData(event)">
+        </label>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Peligro</div>
+      <button class="btn btn-danger" onclick="clearAll()" style="width:100%;margin-top:10px">🗑️ Borrar todos los datos</button>
+    </div>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav class="nav">
+  <button class="nav-btn active" onclick="showPage('inventory',this)" id="nav-inventory">
+    <span class="nav-icon">📦</span>Inventario
+  </button>
+  <button class="nav-btn" onclick="showPage('invoice',this)" id="nav-invoice">
+    <span class="nav-icon">🧾</span>Facturar
+  </button>
+  <button class="nav-btn" onclick="showPage('history',this)" id="nav-history">
+    <span class="nav-icon">📋</span>Historial
+  </button>
+  <button class="nav-btn" onclick="showPage('settings',this)" id="nav-settings">
+    <span class="nav-icon">⚙️</span>Ajustes
+  </button>
+</nav>
+
+<!-- MODAL: AGREGAR/EDITAR PRODUCTO -->
+<div class="overlay" id="modalProduct">
+  <div class="modal" style="position:relative">
+    <button class="close-btn" onclick="closeModal('modalProduct')">✕</button>
+    <div class="modal-title" id="modalProductTitle">Agregar Producto</div>
+    <input type="hidden" id="editProductId">
+    <div class="form-group">
+      <label class="form-label">Nombre del producto</label>
+      <input class="form-input" id="pName" placeholder="Ej: Camiseta talla M">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Precio</label>
+        <input class="form-input" id="pPrice" type="number" placeholder="0" min="0" step="any">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Stock</label>
+        <input class="form-input" id="pStock" type="number" placeholder="0" min="0">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Categoría</label>
+      <input class="form-input" id="pCategory" placeholder="Ej: Ropa, Alimentos...">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Stock mínimo (alerta)</label>
+      <input class="form-input" id="pMinStock" type="number" placeholder="5" min="0">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Ícono</label>
+      <div class="emoji-grid" id="emojiGrid"></div>
+    </div>
+    <div style="height:10px"></div>
+    <button class="btn btn-primary" onclick="saveProduct()">Guardar producto</button>
+  </div>
+</div>
+
+<!-- MODAL: DETALLE FACTURA -->
+<div class="overlay" id="modalInvoice">
+  <div class="modal" style="position:relative">
+    <button class="close-btn" onclick="closeModal('modalInvoice')">✕</button>
+    <div class="modal-title">Detalle de Factura</div>
+    <div id="invoiceDetail"></div>
+    <div class="btn-row" style="padding:0;margin-top:16px;flex-wrap:wrap;gap:8px">
+      <button class="btn btn-primary" onclick="downloadCurrentInvoice()" style="flex:1">📄 Descargar PDF</button>
+      <button class="btn btn-ghost" onclick="closeModal('modalInvoice')" style="flex:1">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const EMOJIS = ['📦','👕','👟','🍎','🥤','💊','🔧','📱','💻','🎮','📚','🖊️','🧴','🧹','🍞','🥩','🧀','☕','🎁','💡','🔑','🪴','🧺','🎨','⌚','👓','🧲','🪝','📷','🎧'];
+
+let products = [], invoices = [], cart = {}, bizInfo = {name:'Mi Negocio',nit:'',address:''}, selectedEmoji = '📦';
+let currentInvoiceForDownload = null;
+
+function load(){
+  products = JSON.parse(localStorage.getItem('inv_products')||'[]');
+  invoices = JSON.parse(localStorage.getItem('inv_invoices')||'[]');
+  bizInfo = JSON.parse(localStorage.getItem('inv_biz')||'{"name":"Mi Negocio","nit":"","address":""}');
+  renderAll();
+  loadBizFields();
+}
+function save(){
+  localStorage.setItem('inv_products',JSON.stringify(products));
+  localStorage.setItem('inv_invoices',JSON.stringify(invoices));
+  localStorage.setItem('inv_biz',JSON.stringify(bizInfo));
+}
+function fmt(n){return new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',minimumFractionDigits:0}).format(n)}
+function fmtGeneral(n){
+  if(n>=1000000) return '$'+(n/1000000).toFixed(1)+'M';
+  if(n>=1000) return '$'+(n/1000).toFixed(0)+'K';
+  return fmt(n);
+}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}
+
+function renderAll(){renderStats();renderProducts();renderInvoiceProducts();renderCart();renderHistory()}
+
+function renderStats(){
+  const totalProducts = products.length;
+  const totalStock = products.reduce((s,p)=>s+p.stock,0);
+  const totalValue = products.reduce((s,p)=>s+(p.price*p.stock),0);
+  const lowStock = products.filter(p=>p.stock<=p.minStock).length;
+  document.getElementById('statsRow').innerHTML=`
+    <div class="stat-card"><div class="stat-label">Productos</div><div class="stat-val accent">${totalProducts}</div></div>
+    <div class="stat-card"><div class="stat-label">Stock total</div><div class="stat-val">${totalStock}</div></div>
+    <div class="stat-card"><div class="stat-label">Valor inventario</div><div class="stat-val" style="font-size:16px">${fmtGeneral(totalValue)}</div></div>
+    <div class="stat-card"><div class="stat-label">Stock bajo</div><div class="stat-val ${lowStock>0?'warn':''}">${lowStock}</div></div>`;
+}
+
+function renderProducts(){
+  const el=document.getElementById('productList');
+  if(!products.length){el.innerHTML=`<div class="empty"><div class="empty-icon">📦</div><div class="empty-text">Sin productos aún.<br>Toca + para agregar uno</div></div>`;return}
+  el.innerHTML=products.map(p=>`
+    <div class="product-item">
+      <div class="product-icon">${p.emoji||'📦'}</div>
+      <div class="product-info">
+        <div class="product-name">${p.name}${p.stock<=p.minStock?`<span class="badge low">⚠ bajo</span>`:''}</div>
+        <div class="product-meta">${p.category||'Sin categoría'} · Stock: <b style="color:${p.stock<=p.minStock?'var(--danger)':'var(--text)'}">${p.stock}</b></div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+        <div class="product-price">${fmt(p.price)}</div>
+        <div style="display:flex;gap:6px">
+          <button class="qty-btn" onclick="openEditModal('${p.id}')" title="Editar">✏️</button>
+          <button class="qty-btn" style="color:var(--danger)" onclick="deleteProduct('${p.id}')" title="Eliminar">🗑</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function renderInvoiceProducts(){
+  const q=document.getElementById('invoiceSearch').value.toLowerCase();
+  const filtered=products.filter(p=>p.name.toLowerCase().includes(q)&&p.stock>0);
+  const el=document.getElementById('invoiceProductList');
+  if(!products.length){el.innerHTML=`<div class="empty"><div class="empty-icon">🛒</div><div class="empty-text">Primero agrega productos en Inventario</div></div>`;return}
+  if(!filtered.length){el.innerHTML=`<div class="empty"><div class="empty-text">Sin resultados</div></div>`;return}
+  el.innerHTML=filtered.map(p=>`
+    <div class="product-item" style="cursor:pointer" onclick="addToCart('${p.id}')">
+      <div class="product-icon">${p.emoji||'📦'}</div>
+      <div class="product-info">
+        <div class="product-name">${p.name}</div>
+        <div class="product-meta">Stock: ${p.stock}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="product-price">${fmt(p.price)}</div>
+        <div style="font-size:11px;color:var(--accent);margin-top:3px">+ Agregar</div>
+      </div>
+    </div>`).join('');
+}
+
+function addToCart(id){
+  const p=products.find(x=>x.id===id);if(!p)return;
+  if(!cart[id]) cart[id]=0;
+  if(cart[id]>=p.stock){toast('⚠ Stock máximo alcanzado');return}
+  cart[id]++;
+  renderCart();
+  toast(`✅ ${p.name} agregado`);
+}
+function removeFromCart(id){
+  if(!cart[id])return;
+  cart[id]--;
+  if(cart[id]<=0) delete cart[id];
+  renderCart();
+}
+function renderCart(){
+  const entries=Object.entries(cart);
+  const cartLabel=document.getElementById('cartLabel');
+  const cartTotal=document.getElementById('cartTotal');
+  if(!entries.length){
+    document.getElementById('cartList').innerHTML='';
+    cartLabel.style.display='none';cartTotal.style.display='none';return;
+  }
+  cartLabel.style.display='';cartTotal.style.display='';
+  let total=0;
+  document.getElementById('cartList').innerHTML=entries.map(([id,qty])=>{
+    const p=products.find(x=>x.id===id);if(!p)return'';
+    const sub=p.price*qty;total+=sub;
+    return`<div class="cart-item">
+      <div style="font-size:20px">${p.emoji||'📦'}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name}</div>
+        <div style="font-size:12px;color:var(--muted)">${fmt(p.price)} c/u</div>
+      </div>
+      <div class="cart-qty">
+        <button class="qty-btn" onclick="removeFromCart('${id}')">−</button>
+        <span style="font-family:'DM Mono',monospace;font-size:14px;min-width:20px;text-align:center">${qty}</span>
+        <button class="qty-btn" onclick="addToCart('${id}')">+</button>
+      </div>
+      <div style="min-width:70px;text-align:right;font-family:'DM Mono',monospace;font-size:13px;color:var(--accent)">${fmt(sub)}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('subtotalVal').textContent=fmt(total);
+  document.getElementById('totalVal').textContent=fmt(total);
+}
+
+function generateInvoice(){
+  const entries=Object.entries(cart);
+  if(!entries.length){toast('⚠ El carrito está vacío');return}
+  const items=entries.map(([id,qty])=>{
+    const p=products.find(x=>x.id===id);
+    return{id,name:p.name,price:p.price,qty,emoji:p.emoji||'📦',subtotal:p.price*qty};
+  });
+  const total=items.reduce((s,i)=>s+i.subtotal,0);
+  const inv={
+    id:uid(),
+    num:'FAC-'+(invoices.length+1).toString().padStart(4,'0'),
+    date:new Date().toLocaleString('es-CO'),
+    client:document.getElementById('clientName').value||'Cliente general',
+    notes:document.getElementById('invoiceNotes').value,
+    items,total
+  };
+  // descuenta stock
+  items.forEach(i=>{const p=products.find(x=>x.id===i.id);if(p)p.stock=Math.max(0,p.stock-i.qty)});
+  invoices.unshift(inv);
+  cart={};
+  document.getElementById('clientName').value='';
+  document.getElementById('invoiceNotes').value='';
+  save();renderAll();
+  currentInvoiceForDownload=inv;
+  showInvoiceDetail(inv);
+  toast('🧾 Factura generada');
+}
+
+function showInvoiceDetail(inv){
+  document.getElementById('invoiceDetail').innerHTML=`
+    <div style="background:var(--card);border-radius:var(--rs);border:1px solid var(--border);padding:16px;margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+        <div>
+          <div style="font-family:'Syne',sans-serif;font-size:18px;font-weight:700">${bizInfo.name}</div>
+          ${bizInfo.nit?`<div style="font-size:12px;color:var(--muted)">NIT: ${bizInfo.nit}</div>`:''}
+          ${bizInfo.address?`<div style="font-size:12px;color:var(--muted)">${bizInfo.address}</div>`:''}
+        </div>
+        <div style="text-align:right">
+          <div class="tag">${inv.num}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">${inv.date}</div>
+        </div>
+      </div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:12px">Cliente: <span style="color:var(--text)">${inv.client}</span></div>
+      <table style="width:100%;border-collapse:collapse;font-size:13px">
+        <thead><tr style="border-bottom:1px solid var(--border)">
+          <th style="text-align:left;padding:6px 0;color:var(--muted);font-weight:500">Producto</th>
+          <th style="text-align:center;padding:6px 4px;color:var(--muted);font-weight:500">Qty</th>
+          <th style="text-align:right;padding:6px 0;color:var(--muted);font-weight:500">Subtotal</th>
+        </tr></thead>
+        <tbody>${inv.items.map(i=>`<tr style="border-bottom:1px solid var(--border)">
+          <td style="padding:8px 0">${i.emoji} ${i.name}<br><span style="color:var(--muted);font-size:11px">${fmt(i.price)} c/u</span></td>
+          <td style="text-align:center;font-family:'DM Mono',monospace">${i.qty}</td>
+          <td style="text-align:right;font-family:'DM Mono',monospace;color:var(--accent)">${fmt(i.subtotal)}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+        <span style="font-family:'Syne',sans-serif;font-weight:700">TOTAL</span>
+        <span style="font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:var(--accent)">${fmt(inv.total)}</span>
+      </div>
+      ${inv.notes?`<div style="margin-top:10px;font-size:12px;color:var(--muted)">Notas: ${inv.notes}</div>`:''}
+    </div>`;
+  currentInvoiceForDownload=inv;
+  document.getElementById('modalInvoice').classList.add('open');
+}
+
+function renderHistory(){
+  const el=document.getElementById('historyList');
+  if(!invoices.length){el.innerHTML=`<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">Sin facturas aún</div></div>`;return}
+  el.innerHTML=invoices.map(inv=>`
+    <div class="inv-item">
+      <div class="inv-header">
+        <div>
+          <div class="inv-num">${inv.num}</div>
+          <div style="font-size:14px;font-weight:500;margin-top:2px">${inv.client}</div>
+          <div class="inv-date">${inv.date}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="inv-total">${fmt(inv.total)}</div>
+          <div style="margin-top:6px;display:flex;gap:6px">
+            <button class="download-btn" onclick="showInvoiceDetail(invoices.find(x=>x.id==='${inv.id}'))">👁 Ver</button>
+            <button class="download-btn" onclick="downloadInvoice('${inv.id}')">📄 PDF</button>
+          </div>
+        </div>
+      </div>
+      <div class="inv-items-list">${inv.items.map(i=>`${i.emoji}${i.name} x${i.qty}`).join(' · ')}</div>
+    </div>`).join('');
+}
+
+function downloadInvoice(id){
+  const inv=invoices.find(x=>x.id===id)||currentInvoiceForDownload;
+  if(!inv)return;
+  const html=buildInvoiceHTML(inv);
+  const blob=new Blob([html],{type:'text/html'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`${inv.num}.html`;
+  a.click();
+  toast('📄 Factura descargada');
+}
+function downloadCurrentInvoice(){
+  if(currentInvoiceForDownload) downloadInvoice(currentInvoiceForDownload.id);
+}
+
+function buildInvoiceHTML(inv){
+  const rows=inv.items.map(i=>`<tr><td>${i.emoji} ${i.name}</td><td style="text-align:center">${i.qty}</td><td style="text-align:right">${fmt(i.price)}</td><td style="text-align:right;font-weight:600">${fmt(i.subtotal)}</td></tr>`).join('');
+  return`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${inv.num}</title>
+<link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StockApp">
+<meta name="theme-color" content="#0D0D0F">
+<style>body{font-family:sans-serif;max-width:600px;margin:40px auto;color:#111;padding:0 20px}
+h1{font-size:24px;font-weight:800}h2{font-size:18px}
+.header{display:flex;justify-content:space-between;margin-bottom:28px}
+.badge{background:#f0f0f0;padding:4px 12px;border-radius:20px;font-family:monospace;font-size:13px}
+table{width:100%;border-collapse:collapse;margin-top:16px}
+th{background:#f5f5f5;padding:10px;text-align:left;font-size:13px}
+td{padding:10px;border-bottom:1px solid #eee;font-size:14px}
+.total{display:flex;justify-content:space-between;margin-top:16px;padding-top:16px;border-top:2px solid #111;font-size:22px;font-weight:800}
+.muted{color:#888;font-size:13px}
+@media print{body{margin:0}}</style></head><body>
+<div class="header">
+  <div><h1>${bizInfo.name}</h1>${bizInfo.nit?`<div class="muted">NIT: ${bizInfo.nit}</div>`:''} ${bizInfo.address?`<div class="muted">${bizInfo.address}</div>`:''}</div>
+  <div style="text-align:right"><div class="badge">${inv.num}</div><div class="muted" style="margin-top:8px">${inv.date}</div></div>
+</div>
+<div><b>Cliente:</b> ${inv.client}</div>
+${inv.notes?`<div class="muted">Notas: ${inv.notes}</div>`:''}
+<table><thead><tr><th>Producto</th><th style="text-align:center">Cant.</th><th style="text-align:right">Precio</th><th style="text-align:right">Subtotal</th></tr></thead>
+<tbody>${rows}</tbody></table>
+<div class="total"><span>TOTAL</span><span>${fmt(inv.total)}</span></div>
+<div style="margin-top:40px;text-align:center;color:#bbb;font-size:12px">Generado con StockApp</div>
+<script>window.onload=()=>window.print()<\/script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(() => console.log('SW registrado'))
+      .catch(e => console.warn('SW error:', e));
+  });
+}
+</script>
+</body></html>`;
+}
+
+// MODAL PRODUCTO
+function openAddModal(){
+  document.getElementById('editProductId').value='';
+  document.getElementById('modalProductTitle').textContent='Agregar Producto';
+  document.getElementById('pName').value='';
+  document.getElementById('pPrice').value='';
+  document.getElementById('pStock').value='';
+  document.getElementById('pCategory').value='';
+  document.getElementById('pMinStock').value='5';
+  selectedEmoji='📦';
+  renderEmojiGrid();
+  document.getElementById('modalProduct').classList.add('open');
+}
+function openEditModal(id){
+  const p=products.find(x=>x.id===id);if(!p)return;
+  document.getElementById('editProductId').value=id;
+  document.getElementById('modalProductTitle').textContent='Editar Producto';
+  document.getElementById('pName').value=p.name;
+  document.getElementById('pPrice').value=p.price;
+  document.getElementById('pStock').value=p.stock;
+  document.getElementById('pCategory').value=p.category||'';
+  document.getElementById('pMinStock').value=p.minStock||5;
+  selectedEmoji=p.emoji||'📦';
+  renderEmojiGrid();
+  document.getElementById('modalProduct').classList.add('open');
+}
+function renderEmojiGrid(){
+  document.getElementById('emojiGrid').innerHTML=EMOJIS.map(e=>`<div class="emoji-opt ${e===selectedEmoji?'selected':''}" onclick="selectEmoji('${e}')">${e}</div>`).join('');
+}
+function selectEmoji(e){selectedEmoji=e;renderEmojiGrid()}
+function saveProduct(){
+  const name=document.getElementById('pName').value.trim();
+  const price=parseFloat(document.getElementById('pPrice').value)||0;
+  const stock=parseInt(document.getElementById('pStock').value)||0;
+  const category=document.getElementById('pCategory').value.trim();
+  const minStock=parseInt(document.getElementById('pMinStock').value)||5;
+  if(!name){toast('⚠ El nombre es obligatorio');return}
+  const editId=document.getElementById('editProductId').value;
+  if(editId){
+    const idx=products.findIndex(x=>x.id===editId);
+    products[idx]={...products[idx],name,price,stock,category,minStock,emoji:selectedEmoji};
+    toast('✅ Producto actualizado');
+  } else {
+    products.push({id:uid(),name,price,stock,category,minStock,emoji:selectedEmoji});
+    toast('✅ Producto agregado');
+  }
+  save();renderAll();closeModal('modalProduct');
+}
+function deleteProduct(id){
+  if(!confirm('¿Eliminar este producto?'))return;
+  products=products.filter(x=>x.id!==id);
+  delete cart[id];
+  save();renderAll();toast('🗑 Producto eliminado');
+}
+function closeModal(id){document.getElementById(id).classList.remove('open')}
+
+// AJUSTES
+function loadBizFields(){
+  document.getElementById('bizName').value=bizInfo.name||'';
+  document.getElementById('bizNit').value=bizInfo.nit||'';
+  document.getElementById('bizAddress').value=bizInfo.address||'';
+}
+function saveBizInfo(){
+  bizInfo={
+    name:document.getElementById('bizName').value||'Mi Negocio',
+    nit:document.getElementById('bizNit').value,
+    address:document.getElementById('bizAddress').value
+  };
+  save();toast('✅ Información guardada');
+}
+function exportData(){
+  const data={products,invoices,bizInfo};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='stockapp-backup.json';a.click();toast('📤 Datos exportados');
+}
+function importData(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const d=JSON.parse(ev.target.result);
+      if(d.products)products=d.products;
+      if(d.invoices)invoices=d.invoices;
+      if(d.bizInfo)bizInfo=d.bizInfo;
+      save();renderAll();loadBizFields();toast('📥 Datos importados');
+    }catch{toast('⚠ Archivo inválido')}
+  };reader.readAsText(file);
+}
+function clearAll(){
+  if(!confirm('¿Borrar TODOS los datos? Esta acción no se puede deshacer.'))return;
+  products=[];invoices=[];cart={};
+  save();renderAll();toast('🗑 Datos eliminados');
+}
+
+// NAVEGACION
+const pageTitles={
+  inventory:{t:'📦 Inventario',s:'Control de productos y stock'},
+  invoice:{t:'🧾 Nueva Factura',s:'Genera comprobantes de venta'},
+  history:{t:'📋 Historial',s:'Facturas generadas'},
+  settings:{t:'⚙️ Ajustes',s:'Configuración del negocio'}
+};
+function showPage(name,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('pg-'+name).classList.add('active');
+  btn.classList.add('active');
+  const info=pageTitles[name];
+  document.getElementById('pageTitle').textContent=info.t;
+  document.getElementById('pageSub').textContent=info.s;
+  if(name==='invoice') renderInvoiceProducts();
+  if(name==='history') renderHistory();
+}
+
+// CLOSE ON OVERLAY CLICK
+document.querySelectorAll('.overlay').forEach(o=>{
+  o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open')});
+});
+
+load();
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(() => console.log('SW registrado'))
+      .catch(e => console.warn('SW error:', e));
+  });
+}
+</script>
+</body>
+</html>
